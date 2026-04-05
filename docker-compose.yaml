@@ -1,0 +1,63 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ragtest_db
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: ragtest_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ragtest_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    container_name: ragtest_redis
+    ports:
+      - "6379:6379"
+
+  web:
+    build: .
+    container_name: ragtest_web
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "True"
+      DB_NAME: "ragtest_db"
+      DB_USER: "postgres"
+      DB_PASSWORD: "postgres"
+      DB_HOST: "db"
+      DB_PORT: "5432"
+      GOOGLE_API_KEY: "AIzaSyBjMItitp5zEe15KbX97v5XNzZWHkRYzUs"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - db
+      - redis
+
+  celery:
+    build: .
+    container_name: ragtest_celery
+    command: celery -A rag_test worker -l info
+    volumes:
+      - .:/app
+    environment:
+      DEBUG: "True"
+      DB_NAME: "ragtest_db"
+      DB_USER: "postgres"
+      DB_PASSWORD: "postgres"
+      DB_HOST: "db"
+      DB_PORT: "5432"
+      GOOGLE_API_KEY: "AIzaSyBjMItitp5zEe15KbX97v5XNzZWHkRYzUs"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/0"
+    depends_on:
+      - db
+      - redis
+
+volumes:
+  ragtest_data:
